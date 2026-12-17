@@ -56,13 +56,10 @@ jobs:
           done
           exit 1
 
-  deploy:
+  build:
     needs: scrape
     if: ${{ !cancelled() && (needs.scrape.result == 'success' || needs.scrape.result == 'skipped') }}
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,5 +68,17 @@ jobs:
       - name: Assemble site
         run: mkdir _site && cp -r index.html assets data _site/
       - uses: actions/upload-pages-artifact@v5
+
+  # Deploy in its own job: deploy-pages looks the artifact up through the API,
+  # and when it ran in the same job it sometimes asked before GitHub listed the
+  # just-uploaded artifact ("No artifacts named github-pages were found").
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
